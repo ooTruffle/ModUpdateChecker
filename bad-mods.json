@@ -18,6 +18,13 @@
       "sha1": ["2b36a85186448819aa2c3173bff0ddfc7d10bcd6"],
       "files": ["(?i)leaf[ _.+-]*client"],
       "reason": "A whole client bundled as a mod; it clashes with other mods and Ornithe"
+    },
+    {
+      "name": "Legacy LWJGL3",
+      "id": "legacy-lwjgl3",
+      "files": ["(?i)^legacy[ _.+-]*lwjgl[ _.+-]*3"],
+      "reason": "Breaks the game when Pylon is installed",
+      "url": "https://modrinth.com/mod/moehreag-legacy-lwjgl3"
     }
   ]
 }
