@@ -18,17 +18,21 @@ import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GraphicsEnvironment;
+import java.awt.Image;
 import java.awt.RenderingHints;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.awt.image.BufferedImage;
+import java.io.InputStream;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import javax.imageio.ImageIO;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -150,12 +154,36 @@ final class PrelaunchGui {
         return new Font(Font.DIALOG, style, Math.round(size));
     }
 
+    /** The mod's icon at the sizes title bars and taskbars ask for, in place of Java's cup. */
+    private static List<Image> icons() {
+        final List<Image> out = new ArrayList<>();
+        try (InputStream in = PrelaunchGui.class.getResourceAsStream("/assets/modupdatechecker/icon.png")) {
+            if (in == null) return out;
+            final BufferedImage full = ImageIO.read(in);
+            if (full == null) return out;
+            for (int size : new int[] {16, 20, 24, 32, 40, 48, 64, 128, 256}) {
+                final BufferedImage img = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+                final Graphics2D g = img.createGraphics();
+                g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+                g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+                g.drawImage(full.getScaledInstance(size, size, Image.SCALE_SMOOTH), 0, 0, null);
+                g.dispose();
+                out.add(img);
+            }
+        } catch (Exception ignored) {
+            // No icon is better than no window.
+        }
+        return out;
+    }
+
     private void build() {
         try {
             UIManager.setLookAndFeel(UIManager.getCrossPlatformLookAndFeelClassName());
         } catch (Exception ignored) {
         }
         frame = new JFrame("Mod Updates");
+        final List<Image> icons = icons();
+        if (!icons.isEmpty()) frame.setIconImages(icons); // The changelog dialog takes them from the frame.
         frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
         frame.addWindowListener(new WindowAdapter() {
             @Override
