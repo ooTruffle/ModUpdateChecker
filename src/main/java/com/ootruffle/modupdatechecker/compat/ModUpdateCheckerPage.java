@@ -111,7 +111,7 @@ public final class ModUpdateCheckerPage extends org.polyfrost.oneconfig.api.conf
     public int githubCacheMinutes = 360;
 
     private ModUpdateCheckerPage() {
-        super("modupdatechecker-oneconfig.json", "Mod Update Checker", Category.UTILITY);
+        super("modupdatechecker-oneconfig.json", "/assets/modupdatechecker/oneconfig_icon.svg", "Mod Update Checker", Category.UTILITY);
         // Only offered in the launcher that started the game.
         hideIf("setUpPrism", () -> com.ootruffle.modupdatechecker.PrismIntegration.state()
                 == com.ootruffle.modupdatechecker.core.Prism.State.NOT_PRISM);
