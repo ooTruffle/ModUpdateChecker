@@ -268,19 +268,24 @@ public final class UpdateChecker {
 
         // Only look for updates on the loader the installed version was made for: Ornithe can't run
         // Legacy Fabric mods (and the other way round), so a mod that moved loaders mustn't be
-        // "updated" onto the wrong one. One request per loader group (usually just one).
-        final Map<List<String>, List<String>> byLoaders = new LinkedHashMap<>();
+        // "updated" onto the wrong one. Likewise only updates tagged for this Minecraft version,
+        // unless the installed version isn't tagged for it either: a mod that runs on any version
+        // (Fabric Language Kotlin lists only 1.14+) would otherwise never get an update. The
+        // installer still checks the new jar's own Minecraft dependency. One request per group.
+        final Map<UpdateQuery, List<String>> byLoaders = new LinkedHashMap<>();
         for (String hash : current.keySet()) {
-            final List<String> loaders = loadersFor(Json.arr(Json.obj(current, hash), "loaders"));
-            if (!loaders.isEmpty()) byLoaders.computeIfAbsent(loaders, k -> new ArrayList<>()).add(hash);
+            final Map<String, Object> cur = Json.obj(current, hash);
+            final List<String> loaders = loadersFor(Json.arr(cur, "loaders"));
+            final boolean anyGame = !strings(Json.arr(cur, "game_versions")).contains(Env.minecraftVersion);
+            if (!loaders.isEmpty()) byLoaders.computeIfAbsent(new UpdateQuery(loaders, anyGame), k -> new ArrayList<>()).add(hash);
         }
         final Map<String, Object> latest = new LinkedHashMap<>();
-        for (Map.Entry<List<String>, List<String>> group : byLoaders.entrySet()) {
+        for (Map.Entry<UpdateQuery, List<String>> group : byLoaders.entrySet()) {
             final Map<String, Object> query = new LinkedHashMap<>();
             query.put("hashes", group.getValue());
             query.put("algorithm", "sha1");
-            query.put("loaders", group.getKey());
-            query.put("game_versions", List.of(Env.minecraftVersion));
+            query.put("loaders", group.getKey().loaders());
+            if (!group.getKey().anyGame()) query.put("game_versions", List.of(Env.minecraftVersion));
             latest.putAll(Json.obj(Json.parse(post(MODRINTH + "/version_files/update", query))));
         }
 
@@ -327,6 +332,9 @@ public final class UpdateChecker {
             m.state = ModStatus.State.UPDATE_AVAILABLE;
         }
     }
+
+    /** One /version_files/update request: these loaders, and any game version or just this one. */
+    private record UpdateQuery(List<String> loaders, boolean anyGame) {}
 
     /**
      * The loaders to look for updates on, from the installed version's: just Ornithe for an
