@@ -20,6 +20,7 @@ A Minecraft 1.8.9 [Ornithe](https://ornithemc.net) mod that checks every install
 ## In game
 
 - A **Mod Updates** button on the title screen and pause menu (yellow with a count when there are updates) opens the updates screen. There you can see changelogs, open a mod's page, ignore a version, update one mod, or **Update all**.
+- With Poly+, which replaces the title screen, the button is an icon instead: in the lobby's top bar next to Mod Menu's (the updates screen opens on top of the lobby), and in the v1 main menu's row of mod buttons.
 - When the mods folder has problems, the screen opens by itself on the title screen at its **Problems** tab, and the button turns red (**Mod Problems**).
 - With OneConfig: a **Mod Update Checker** page (Utility, or `/modupdates`) with Open, Update All and Check Again, plus the settings.
 - The screen follows your GUI scale and, with OneConfig, its theme, accent colour, transparency and background blur.

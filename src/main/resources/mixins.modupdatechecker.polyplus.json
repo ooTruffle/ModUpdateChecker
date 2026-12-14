@@ -1,0 +1,13 @@
+{
+  "required": false,
+  "package": "${base_group}.mixins",
+  "compatibilityLevel": "JAVA_${java_version}",
+  "injectors": {
+    "defaultRequire": 0
+  },
+  "client": [
+    "PolyPlusLobbyBarMixin",
+    "PolyPlusLobbyOverlayMixin",
+    "PolyPlusMenuButtonsMixin"
+  ]
+}

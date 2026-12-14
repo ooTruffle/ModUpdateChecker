@@ -235,24 +235,11 @@ private fun ModProblems.Jar.describe(): String = fileName() + (version?.let { " 
 /** The updates list, drawn with PolyCompose. */
 class UpdatesComposeScreen(private val parent: GuiScreen?) : ComposeScreen(ComposeScreen.RenderMode.CONTINUOUS) {
 
-    private var filter by mutableStateOf(
-        when {
-            ModRemover.problemCount() > 0 -> Filter.PROBLEMS
-            UpdateChecker.updateCount() > 0 || UpdateChecker.running() -> Filter.UPDATES
-            else -> Filter.ALL
-        }
-    )
-    private var problemStatus by mutableStateOf<String?>(null)
-    private val expanded = mutableStateMapOf<String, Boolean>()
-    private var frame by mutableStateOf(0)
-
-    private fun close() {
-        Minecraft.getMinecraft().displayGuiScreen(parent)
-    }
+    private val view = UpdatesView { Minecraft.getMinecraft().displayGuiScreen(parent) }
 
     override fun handleKeyPressed(key: Int, modifiers: Int): Boolean {
         if (key == InputConstants.KEY_ESCAPE) {
-            close()
+            view.close()
             return true
         }
         return false
@@ -264,11 +251,35 @@ class UpdatesComposeScreen(private val parent: GuiScreen?) : ComposeScreen(Compo
     override fun blurAlpha(): Float =
         if (OneConfigPrefs.installed && OneConfigPrefs.bool("enableBackgroundBlur", true)) 1f else 0f
 
+    @Composable
+    override fun compose() = view.Content(blurred = blurAlpha() > 0f)
+}
+
+/**
+ * The Mod Updates panel and its state, drawn by [UpdatesComposeScreen] as a screen of its own or by
+ * [UpdatesOverlay] on top of another Compose screen. [onClose] is what its Close button and Escape do.
+ */
+class UpdatesView(private val onClose: () -> Unit) {
+
+    private var filter by mutableStateOf(
+        when {
+            ModRemover.problemCount() > 0 -> Filter.PROBLEMS
+            UpdateChecker.updateCount() > 0 || UpdateChecker.running() -> Filter.UPDATES
+            else -> Filter.ALL
+        }
+    )
+    private var problemStatus by mutableStateOf<String?>(null)
+    private val expanded = mutableStateMapOf<String, Boolean>()
+    private var frame by mutableStateOf(0)
+
+    fun close() = onClose()
+
     private var theme by mutableStateOf(Themes.current())
     private var themeKey = Themes.key()
 
+    /** [blurred]: whether the world behind is blurred, which needs less dimming. */
     @Composable
-    override fun compose() {
+    fun Content(blurred: Boolean) {
         // The data lives in plain Java fields written by background threads: read it a few times a second.
         // Every row reads this state too, so rows redraw even though their ModStatus object stays the same.
         // OneConfig's theme is checked as well, so changing it applies while the screen is open.
@@ -285,7 +296,7 @@ class UpdatesComposeScreen(private val parent: GuiScreen?) : ComposeScreen(Compo
         }
         val tick = frame
         CompositionLocalProvider(LocalTheme provides theme) {
-            val dim = if (blurAlpha() > 0f) Color(0x55000000) else Color(0x99000000)
+            val dim = if (blurred) Color(0x55000000) else Color(0x99000000)
             BoxWithConstraints(Modifier.fillMaxSize().background(dim), contentAlignment = Alignment.Center) {
                 // Follow Minecraft's GUI scale (Auto included), shrinking only if the panel wouldn't fit.
                 val mc = Minecraft.getMinecraft()
