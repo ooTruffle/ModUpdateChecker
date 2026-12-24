@@ -62,9 +62,9 @@ public final class Config {
     public boolean autoInstall = false;
 
     /**
-     * In a OneClient cluster, keep mods from OneClient's bundles on the versions the bundles use:
-     * one older than its bundle's version is offered that version, never a newer one. A mod already
-     * updated past its bundle's version is checked as usual.
+     * Keep mods on the versions Polyfrost pins in OneClient's bundles (read from GitHub, so in any
+     * launcher): one older than the pinned version is offered that version, never a newer one. A
+     * mod already past it is checked as usual (it's never downgraded).
      */
     public boolean pinOneClientVersions = true;
 

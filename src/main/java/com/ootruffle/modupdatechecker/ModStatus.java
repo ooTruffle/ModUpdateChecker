@@ -52,10 +52,12 @@ public final class ModStatus {
     /** In one of OneClient's bundles (HUD, QoL...). Shown on the row; it's still checked and updated. */
     public volatile boolean oneClientBundle;
     /**
-     * Kept on (or being updated to) the version its OneClient bundle uses, not the newest one
-     * (the {@code pinOneClientVersions} setting).
+     * Kept on (or being updated to) the version Polyfrost pins in OneClient's bundles, not the
+     * newest one (the {@code pinOneClientVersions} setting).
      */
     public volatile boolean oneClientPinned;
+    /** Polyfrost pins a version of this mod, whether or not pinOneClientVersions is on. */
+    public volatile boolean hasOneClientPin;
     /** For a pinned mod: the newest version, newer than the one OneClient recommends; else null. */
     public volatile String newerThanOneClient;
     /** The Modrinth project this jar was found in, or null. */
@@ -78,7 +80,7 @@ public final class ModStatus {
 
     /** The row's " · OneClient bundle" label. */
     public String oneClientLabel() {
-        if (oneClientPinned) return " · OneClient's version";
+        if (oneClientPinned) return " · Pinned by OneClient";
         return oneClientBundle ? " · OneClient bundle" : "";
     }
 

@@ -6,6 +6,7 @@ import com.ootruffle.modupdatechecker.core.Json;
 import com.ootruffle.modupdatechecker.core.ModProblems;
 import com.ootruffle.modupdatechecker.core.OneClientBundles;
 import com.ootruffle.modupdatechecker.core.OneClientLauncher;
+import com.ootruffle.modupdatechecker.core.OneClientPins;
 import com.ootruffle.modupdatechecker.install.ModRemover;
 import com.ootruffle.modupdatechecker.core.Versions;
 import java.io.InputStream;
@@ -113,9 +114,8 @@ public final class UpdateChecker {
         summary = "Looking at your mods...";
         final ModProblems.Result problems = Config.get().checkModProblems ? ModProblems.scan() : ModProblems.clear();
         ModProblems.log(problems);
-        // In a OneClient cluster, mods from OneClient's bundles are checked too, and labelled: when
-        // one is updated here, OneClient switches the bundle's copy off and keeps the new jar. With
-        // pinOneClientVersions, a bundled mod is kept on the version its bundle uses instead.
+        // In a OneClient cluster, mods from OneClient's bundles are checked too, just labelled: when
+        // one is updated here, OneClient switches the bundle's copy off and keeps the new jar.
         final OneClientBundles bundles = OneClientBundles.load(OneClientLauncher.dataDir(Env.modsDir(), Env.gameDir), Env.minecraftVersion);
         final Map<ModStatus, String> hashes = new HashMap<>();
         final List<ModStatus> found = new ArrayList<>();
@@ -156,7 +156,8 @@ public final class UpdateChecker {
             }
         }
         try {
-            modrinth(byHash, bundles);
+            // Versions Polyfrost pins in OneClient's bundles (read from GitHub, so in any launcher).
+            modrinth(byHash, OneClientPins.load(Env.minecraftVersion, Config.get().githubToken));
         } catch (Exception e) {
             Env.log.warn("Modrinth lookup failed: {}", e.toString());
         }
@@ -169,18 +170,9 @@ public final class UpdateChecker {
             if (bundled > 0) Env.log.info("{} of these mods come from OneClient's bundles", bundled);
         }
 
-        final boolean pin = Config.get().pinOneClientVersions;
         final List<ModStatus> rest = new ArrayList<>();
         for (ModStatus m : found) {
-            if (m.state != ModStatus.State.CHECKING) continue;
-            if (pin && bundles.isBundledFile(hashes.get(m))) {
-                // Not on Modrinth (a GitHub download in the bundle), but exactly the bundle's file.
-                m.state = ModStatus.State.UP_TO_DATE;
-                m.latestVersion = m.version;
-                m.oneClientPinned = true;
-                continue;
-            }
-            rest.add(m);
+            if (m.state == ModStatus.State.CHECKING) rest.add(m);
         }
         summary = "Checking " + rest.size() + " mods on GitHub...";
         final ExecutorService pool = Executors.newFixedThreadPool(4, r -> {
@@ -269,7 +261,7 @@ public final class UpdateChecker {
 
     // ---- Modrinth ----
 
-    private static void modrinth(Map<String, ModStatus> byHash, OneClientBundles bundles) throws Exception {
+    private static void modrinth(Map<String, ModStatus> byHash, OneClientPins pins) throws Exception {
         if (byHash.isEmpty()) return;
         final Map<String, Object> lookup = new LinkedHashMap<>();
         lookup.put("hashes", new ArrayList<>(byHash.keySet()));
@@ -301,7 +293,7 @@ public final class UpdateChecker {
         }
 
         final boolean pin = Config.get().pinOneClientVersions;
-        // Bundled mods whose newest version isn't the bundle's: looked at once the rest are done.
+        // Pinned mods whose newest version isn't the pinned one: looked at once the rest are done.
         final List<String> pinnedHashes = new ArrayList<>();
         for (String hash : current.keySet()) {
             final ModStatus m = byHash.get(hash);
@@ -311,10 +303,11 @@ public final class UpdateChecker {
             final String project = Json.str(cur, "project_id");
             m.modrinthProjectId = project;
             m.pageUrl = "https://modrinth.com/mod/" + project;
-            final List<String> pinned = pin ? bundles.pinnedVersions(project) : List.of();
+            m.hasOneClientPin = !pins.versions(project).isEmpty();
+            final List<String> pinned = pin ? pins.versions(project) : List.of();
             final Map<String, Object> next = Json.obj(latest, hash);
-            if (pin && (bundles.isBundledFile(hash) || pinned.contains(Json.str(cur, "id")))) {
-                // Exactly the version OneClient's bundle uses.
+            if (pinned.contains(Json.str(cur, "id"))) {
+                // Exactly the version Polyfrost pins.
                 m.latestVersion = Json.str(cur, "version_number");
                 m.state = ModStatus.State.UP_TO_DATE;
                 m.oneClientPinned = true;
@@ -346,19 +339,18 @@ public final class UpdateChecker {
             offer(m, project, next);
             if (toBundled) m.oneClientPinned = true;
         }
-        if (!pinnedHashes.isEmpty()) pinToBundles(byHash, current, pinnedHashes, bundles);
+        if (!pinnedHashes.isEmpty()) pinToBundles(byHash, current, pinnedHashes, pins);
     }
 
     /**
-     * pinOneClientVersions: these bundled mods' newest versions aren't the ones their bundles use.
-     * A jar older than the bundle's version is offered the bundle's version instead (never a newer
-     * one); a jar already past it has left the bundle (OneClient switched its copy off), so it
-     * keeps the update found for it.
+     * pinOneClientVersions: these mods' newest versions aren't the ones Polyfrost pins for
+     * OneClient. A jar older than the pinned version is offered that version instead (never a newer
+     * one); a jar already past it keeps the update found for it (it's never downgraded).
      */
-    private static void pinToBundles(Map<String, ModStatus> byHash, Map<String, Object> current, List<String> hashes, OneClientBundles bundles) {
+    private static void pinToBundles(Map<String, ModStatus> byHash, Map<String, Object> current, List<String> hashes, OneClientPins pins) {
         final List<String> ids = new ArrayList<>();
         for (String hash : hashes) {
-            for (String id : bundles.pinnedVersions(Json.str(Json.obj(current, hash), "project_id"))) if (!ids.contains(id)) ids.add(id);
+            for (String id : pins.versions(Json.str(Json.obj(current, hash), "project_id"))) if (!ids.contains(id)) ids.add(id);
         }
         final Map<String, Map<String, Object>> versions = new HashMap<>();
         try {
@@ -375,9 +367,9 @@ public final class UpdateChecker {
             final ModStatus m = byHash.get(hash);
             final Map<String, Object> cur = Json.obj(current, hash);
             final String project = Json.str(cur, "project_id");
-            // Bundles for one Minecraft version rarely disagree; if they do, the newest one counts.
+            // Bundles for one Minecraft version rarely pin different versions; if they do, the newest counts.
             Map<String, Object> bundled = null;
-            for (String id : bundles.pinnedVersions(project)) {
+            for (String id : pins.versions(project)) {
                 final Map<String, Object> v = versions.get(id);
                 if (v == null) continue;
                 if (bundled == null || Instant.parse(Json.str(v, "date_published")).isAfter(Instant.parse(Json.str(bundled, "date_published")))) bundled = v;
@@ -391,7 +383,7 @@ public final class UpdateChecker {
             offer(m, project, bundled);
             m.newerThanOneClient = newest;
             m.oneClientPinned = true;
-            Env.log.info("{}: kept to OneClient's version {}", m.name, m.latestVersion);
+            Env.log.info("{}: kept to the version OneClient pins, {}", m.name, m.latestVersion);
         }
     }
 

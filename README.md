@@ -104,9 +104,17 @@ Fixing one moves the jars to `removed-mods`, next to `mods`, so they can be put 
 
 Works in Polyfrost's OneClient launcher too, including clusters that share OneClient's game folder (the mods are read from the cluster's own `mods`, which OneClient points Fabric at).
 
-Mods from OneClient's bundles (HUD, QoL, Performance, Utility...) are kept on the versions the bundles use, since Polyfrost picks (and sometimes holds back) those versions for OneClient. A bundled mod that's exactly the bundle's version counts as up to date, even when Modrinth has a newer one, and is labelled **OneClient's version**. One that's older is offered the bundle's version, never a newer one. One you've already updated past the bundle's version is no longer following OneClient, so it's checked like any other mod.
+Mods from OneClient's bundles (HUD, QoL, Performance, Utility...) are checked and updated like the rest, and labelled **OneClient bundle**. Updating one is safe: on the next launch OneClient notices the jar was replaced, keeps the new one, and switches the bundle's copy off as your choice, so its own bundle updates don't bring the old one back. OneClient tells you about it with a **Content disabled** notice saying the old versions are gone; that's expected, and both update windows say so above bundled updates.
 
-To update bundled mods to their newest versions instead, turn off `pinOneClientVersions` (**Keep OneClient's Versions** on the OneConfig page, or the **OneClient versions** chip on the updates screen, shown when there are bundled mods). They're then checked and updated like the rest, and labelled **OneClient bundle**. Updating one is safe: on the next launch OneClient notices the jar was replaced, keeps the new one, and switches the bundle's copy off as your choice, so its own bundle updates don't bring the old one back. OneClient tells you about it with a **Content disabled** notice saying the old versions are gone; that's expected, and both update windows say so above bundled updates.
+### OneClient's pinned versions
+
+Sometimes Polyfrost holds a mod back on purpose for OneClient, because a newer version breaks things (for example HyInfo 3.3.2, as 3.4.0 adds a tab list HUD that breaks other mods). It marks these with `pin = true` in the bundles' source files in [Polyfrost/DataStorageV2](https://github.com/Polyfrost/DataStorageV2/tree/main/data/oneclient/bundles/.mrpacks). With `pinOneClientVersions` on (the default), those pins are followed in any launcher, Prism included, not just OneClient:
+
+- A mod on the pinned version counts as up to date, with a note that there's a newer version but OneClient recommends the current one.
+- An older one is offered the pinned version, never a newer one.
+- One already past the pinned version is never downgraded, and is checked as usual.
+
+Only pinned mods are held back; other bundled mods update to their newest versions. The pins are fetched from GitHub at most once an hour (one API request, plus the files that changed) and the last copy is kept in `config/modupdatechecker/oneclient-pins.json`. Turn it off with **Keep OneClient's Pins** on the OneConfig page, or the **OneClient pins** chip on the updates screen (shown when one of your mods is pinned).
 
 OneClient links a cluster's mods to the files in its own store, so updates always replace a jar with a new file rather than writing into the old one.
 
@@ -126,7 +134,7 @@ OneClient links a cluster's mods to the files in its own store, so updates alway
 | `skippedMods` | `[]` | Mod ids never checked |
 | `prelaunchMode` | `"window"` | What the pre-launch check does: `window`, `install`, `log` or `off` (see [Before launch](#before-launch-prism-launcher-and-oneclient)) |
 | `autoInstall` | `false` | Install updates it's sure about without asking (full Modrinth releases, or GitHub files named for your Minecraft version) |
-| `pinOneClientVersions` | `true` | In OneClient, keep mods from its bundles on the versions the bundles use (see [OneClient](#oneclient)) |
+| `pinOneClientVersions` | `true` | Keep mods on the versions Polyfrost pins for OneClient, in any launcher (see [OneClient's pinned versions](#oneclients-pinned-versions)) |
 
 ### For mod authors
 

@@ -97,7 +97,7 @@ public final class ModUpdateCheckerPage extends org.polyfrost.oneconfig.api.conf
             subcategory = "Settings")
     public boolean autoInstall = false;
 
-    @Switch(title = "Keep OneClient's Versions", description = "In OneClient, keep mods from its bundles on the versions the bundles use instead of updating them past those. Mods you've already updated past them are checked as usual.",
+    @Switch(title = "Keep OneClient's Pins", description = "Keep mods on the versions Polyfrost pins for OneClient (when a newer one breaks things), in any launcher. Mods you've already updated past a pin are checked as usual.",
             subcategory = "Settings")
     public boolean pinOneClientVersions = true;
 
@@ -120,8 +120,6 @@ public final class ModUpdateCheckerPage extends org.polyfrost.oneconfig.api.conf
         hideIf("setUpPrism", () -> com.ootruffle.modupdatechecker.PrismIntegration.state()
                 == com.ootruffle.modupdatechecker.core.Prism.State.NOT_PRISM);
         hideIf("setUpOneClient", () -> com.ootruffle.modupdatechecker.OneClientIntegration.state()
-                == com.ootruffle.modupdatechecker.core.OneClientLauncher.State.NOT_ONECLIENT);
-        hideIf("pinOneClientVersions", () -> com.ootruffle.modupdatechecker.OneClientIntegration.state()
                 == com.ootruffle.modupdatechecker.core.OneClientLauncher.State.NOT_ONECLIENT);
     }
 

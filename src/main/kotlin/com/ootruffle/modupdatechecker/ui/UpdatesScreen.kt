@@ -363,10 +363,10 @@ class UpdatesView(private val onClose: () -> Unit) {
                     Config.save()
                     if (!auto) for (m in mods) if (m.sureUpdate()) Installer.downloadAsync(m)
                 }
-                if (mods.any { it.oneClientBundle }) {
-                    // Keep OneClient's bundled mods on the bundles' versions (checks again when changed).
+                if (mods.any { it.hasOneClientPin }) {
+                    // Keep mods on the versions Polyfrost pins for OneClient (checks again when changed).
                     val pin = Config.get().pinOneClientVersions
-                    Chip("OneClient versions: ${if (pin) "Kept" else "Newest"}", pin) {
+                    Chip("OneClient pins: ${if (pin) "Kept" else "Ignored"}", pin) {
                         if (running) return@Chip
                         Config.get().pinOneClientVersions = !pin
                         Config.save()
