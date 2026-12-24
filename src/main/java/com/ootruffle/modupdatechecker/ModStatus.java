@@ -56,6 +56,8 @@ public final class ModStatus {
      * (the {@code pinOneClientVersions} setting).
      */
     public volatile boolean oneClientPinned;
+    /** For a pinned mod: the newest version, newer than the one OneClient recommends; else null. */
+    public volatile String newerThanOneClient;
     /** The Modrinth project this jar was found in, or null. */
     public volatile String modrinthProjectId;
     public volatile String error;
@@ -78,6 +80,15 @@ public final class ModStatus {
     public String oneClientLabel() {
         if (oneClientPinned) return " · OneClient's version";
         return oneClientBundle ? " · OneClient bundle" : "";
+    }
+
+    /** Says a newer version exists than the one OneClient recommends, or null. */
+    public String oneClientNewerNote() {
+        final String newer = newerThanOneClient;
+        if (newer == null || !oneClientPinned) return null;
+        return state == State.UPDATE_AVAILABLE
+                ? "There is a newer version (" + newer + "), however OneClient recommends " + latestVersion + "."
+                : "There is a newer version (" + newer + "), however OneClient recommends the current one.";
     }
 
     public static String oneClientNoteTitle(int updates) {

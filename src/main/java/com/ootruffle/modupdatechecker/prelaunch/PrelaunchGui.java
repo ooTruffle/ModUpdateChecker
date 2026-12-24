@@ -377,6 +377,7 @@ final class PrelaunchGui {
             final String where = (mod.source == ModStatus.Source.MODRINTH ? "Modrinth" : "GitHub · " + mod.githubRepo)
                     + mod.oneClientLabel();
             text.add(label(mod.version + "  →  " + mod.latestVersion + "    " + where, TEXT_SECONDARY, font(Font.PLAIN, 12f)));
+            if (mod.oneClientNewerNote() != null) text.add(label(mod.oneClientNewerNote(), TEXT_SECONDARY, font(Font.ITALIC, 12f)));
             card.add(text, BorderLayout.CENTER);
             // Clicking the card toggles it too.
             text.addMouseListener(new MouseAdapter() {

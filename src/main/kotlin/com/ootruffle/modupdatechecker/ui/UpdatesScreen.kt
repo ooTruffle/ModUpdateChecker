@@ -654,6 +654,10 @@ class UpdatesView(private val onClose: () -> Unit) {
                         ModStatus.Source.NONE -> mod.jar.fileName.toString()
                     } + mod.oneClientLabel()
                     Text(mod.error ?: where, color = if (mod.error != null) Red else TextSecondary, size = 12.sp)
+                    mod.oneClientNewerNote()?.let { note ->
+                        Spacer(Modifier.height(2.dp))
+                        Text(note, color = Yellow, size = 12.sp, maxLines = 2)
+                    }
                 }
                 Column(Modifier.widthIn(max = 170.dp), horizontalAlignment = Alignment.End) {
                     val latest = mod.latestVersion

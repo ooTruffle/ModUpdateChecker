@@ -211,9 +211,10 @@ public final class UpdateChecker {
                 m.error = "Timed out";
             }
             if (m.state == ModStatus.State.NOT_FOUND) notFound++;
-            if (Env.verbose) Env.log.info("  {} {}: {}{}{}", m.name, m.version, m.state,
+            if (Env.verbose) Env.log.info("  {} {}: {}{}{}{}", m.name, m.version, m.state,
                     m.latestVersion != null && m.state == ModStatus.State.UPDATE_AVAILABLE ? " -> " + m.latestVersion : "",
-                    m.error != null ? " (" + m.error + ")" : "");
+                    m.error != null ? " (" + m.error + ")" : "",
+                    m.oneClientNewerNote() != null ? " - " + m.oneClientNewerNote() : "");
         }
         summary = found.size() + " mods checked · " + (updates == 0 ? "everything is up to date" : updates + (updates == 1 ? " update" : " updates"))
                 + (notFound > 0 ? " · " + notFound + " not found" : "");
@@ -311,14 +312,18 @@ public final class UpdateChecker {
             m.modrinthProjectId = project;
             m.pageUrl = "https://modrinth.com/mod/" + project;
             final List<String> pinned = pin ? bundles.pinnedVersions(project) : List.of();
+            final Map<String, Object> next = Json.obj(latest, hash);
             if (pin && (bundles.isBundledFile(hash) || pinned.contains(Json.str(cur, "id")))) {
                 // Exactly the version OneClient's bundle uses.
                 m.latestVersion = Json.str(cur, "version_number");
                 m.state = ModStatus.State.UP_TO_DATE;
                 m.oneClientPinned = true;
+                if (!next.isEmpty() && !Json.str(next, "id").equals(Json.str(cur, "id"))
+                        && Instant.parse(Json.str(next, "date_published")).isAfter(Instant.parse(Json.str(cur, "date_published")))) {
+                    m.newerThanOneClient = Json.str(next, "version_number");
+                }
                 continue;
             }
-            final Map<String, Object> next = Json.obj(latest, hash);
             final boolean toBundled = !next.isEmpty() && pinned.contains(Json.str(next, "id"));
             if (!pinned.isEmpty() && !next.isEmpty() && !toBundled) pinnedHashes.add(hash);
             if (next.isEmpty()) {
@@ -379,10 +384,12 @@ public final class UpdateChecker {
             }
             if (bundled == null) continue;
             if (!Instant.parse(Json.str(bundled, "date_published")).isAfter(Instant.parse(Json.str(cur, "date_published")))) continue;
+            final String newest = m.state == ModStatus.State.UPDATE_AVAILABLE ? m.latestVersion : null;
             m.downloadUrl = null;
             m.downloadName = null;
             m.downloadHash = null;
             offer(m, project, bundled);
+            m.newerThanOneClient = newest;
             m.oneClientPinned = true;
             Env.log.info("{}: kept to OneClient's version {}", m.name, m.latestVersion);
         }
