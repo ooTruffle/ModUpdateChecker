@@ -363,6 +363,16 @@ class UpdatesView(private val onClose: () -> Unit) {
                     Config.save()
                     if (!auto) for (m in mods) if (m.sureUpdate()) Installer.downloadAsync(m)
                 }
+                if (mods.any { it.oneClientBundle }) {
+                    // Keep OneClient's bundled mods on the bundles' versions (checks again when changed).
+                    val pin = Config.get().pinOneClientVersions
+                    Chip("OneClient versions: ${if (pin) "Kept" else "Newest"}", pin) {
+                        if (running) return@Chip
+                        Config.get().pinOneClientVersions = !pin
+                        Config.save()
+                        UpdateChecker.checkAsync()
+                    }
+                }
                 if (prelaunchSetUp()) {
                     // What the pre-launch check does; each click picks the next mode.
                     val mode = Config.get().prelaunchMode
@@ -642,7 +652,7 @@ class UpdatesView(private val onClose: () -> Unit) {
                         ModStatus.Source.MODRINTH -> "Modrinth"
                         ModStatus.Source.GITHUB -> "GitHub · ${mod.githubRepo}"
                         ModStatus.Source.NONE -> mod.jar.fileName.toString()
-                    } + if (mod.oneClientBundle) " · OneClient bundle" else ""
+                    } + mod.oneClientLabel()
                     Text(mod.error ?: where, color = if (mod.error != null) Red else TextSecondary, size = 12.sp)
                 }
                 Column(Modifier.widthIn(max = 170.dp), horizontalAlignment = Alignment.End) {

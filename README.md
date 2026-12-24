@@ -30,7 +30,6 @@ A Minecraft 1.8.9 [Ornithe](https://ornithemc.net) mod that checks every install
 The update check can also run before the game starts, as the launcher's pre-launch command. What it does is set by **Before launch** (`prelaunchMode` in the settings, the OneConfig page, or the **Before launch** chip on the updates screen once it's set up), so it can be changed without touching the launcher again:
 
 | `prelaunchMode` | What it does |
-| `autoInstall` | `false` | Install updates it's sure about without asking (full Modrinth releases, or GitHub files named for your Minecraft version) |
 | --- | --- |
 | `window` (default) | A window listing the updates to tick (**Changes** shows what's new in each), with **Update N & launch**, **Launch without updating** and **Quit** (which cancels the launch). Problems in the mods folder are listed above the updates (see [Mod problems](#mod-problems)). It closes by itself when there's nothing to update or fix |
 | `install` | Installs every update without asking, after moving extra copies of a mod out |
@@ -105,7 +104,9 @@ Fixing one moves the jars to `removed-mods`, next to `mods`, so they can be put 
 
 Works in Polyfrost's OneClient launcher too, including clusters that share OneClient's game folder (the mods are read from the cluster's own `mods`, which OneClient points Fabric at).
 
-Mods from OneClient's bundles (HUD, QoL, Performance, Utility...) are checked and updated like the rest, and labelled **OneClient bundle**. Updating one is safe: on the next launch OneClient notices the jar was replaced, keeps the new one, and switches the bundle's copy off as your choice, so its own bundle updates don't bring the old one back. OneClient tells you about it with a **Content disabled** notice saying the old versions are gone; that's expected, and both update windows say so above bundled updates.
+Mods from OneClient's bundles (HUD, QoL, Performance, Utility...) are kept on the versions the bundles use, since Polyfrost picks (and sometimes holds back) those versions for OneClient. A bundled mod that's exactly the bundle's version counts as up to date, even when Modrinth has a newer one, and is labelled **OneClient's version**. One that's older is offered the bundle's version, never a newer one. One you've already updated past the bundle's version is no longer following OneClient, so it's checked like any other mod.
+
+To update bundled mods to their newest versions instead, turn off `pinOneClientVersions` (**Keep OneClient's Versions** on the OneConfig page, or the **OneClient versions** chip on the updates screen, shown when there are bundled mods). They're then checked and updated like the rest, and labelled **OneClient bundle**. Updating one is safe: on the next launch OneClient notices the jar was replaced, keeps the new one, and switches the bundle's copy off as your choice, so its own bundle updates don't bring the old one back. OneClient tells you about it with a **Content disabled** notice saying the old versions are gone; that's expected, and both update windows say so above bundled updates.
 
 OneClient links a cluster's mods to the files in its own store, so updates always replace a jar with a new file rather than writing into the old one.
 
@@ -124,6 +125,8 @@ OneClient links a cluster's mods to the files in its own store, so updates alway
 | `githubOverrides` | `{}` | Mod id → `"owner/repo"`, for mods that don't link their repository |
 | `skippedMods` | `[]` | Mod ids never checked |
 | `prelaunchMode` | `"window"` | What the pre-launch check does: `window`, `install`, `log` or `off` (see [Before launch](#before-launch-prism-launcher-and-oneclient)) |
+| `autoInstall` | `false` | Install updates it's sure about without asking (full Modrinth releases, or GitHub files named for your Minecraft version) |
+| `pinOneClientVersions` | `true` | In OneClient, keep mods from its bundles on the versions the bundles use (see [OneClient](#oneclient)) |
 
 ### For mod authors
 

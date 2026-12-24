@@ -113,8 +113,9 @@ public final class UpdateChecker {
         summary = "Looking at your mods...";
         final ModProblems.Result problems = Config.get().checkModProblems ? ModProblems.scan() : ModProblems.clear();
         ModProblems.log(problems);
-        // In a OneClient cluster, mods from OneClient's bundles are checked too, just labelled: when
-        // one is updated here, OneClient switches the bundle's copy off and keeps the new jar.
+        // In a OneClient cluster, mods from OneClient's bundles are checked too, and labelled: when
+        // one is updated here, OneClient switches the bundle's copy off and keeps the new jar. With
+        // pinOneClientVersions, a bundled mod is kept on the version its bundle uses instead.
         final OneClientBundles bundles = OneClientBundles.load(OneClientLauncher.dataDir(Env.modsDir(), Env.gameDir), Env.minecraftVersion);
         final Map<ModStatus, String> hashes = new HashMap<>();
         final List<ModStatus> found = new ArrayList<>();
@@ -155,7 +156,7 @@ public final class UpdateChecker {
             }
         }
         try {
-            modrinth(byHash);
+            modrinth(byHash, bundles);
         } catch (Exception e) {
             Env.log.warn("Modrinth lookup failed: {}", e.toString());
         }
@@ -168,9 +169,18 @@ public final class UpdateChecker {
             if (bundled > 0) Env.log.info("{} of these mods come from OneClient's bundles", bundled);
         }
 
+        final boolean pin = Config.get().pinOneClientVersions;
         final List<ModStatus> rest = new ArrayList<>();
         for (ModStatus m : found) {
-            if (m.state == ModStatus.State.CHECKING) rest.add(m);
+            if (m.state != ModStatus.State.CHECKING) continue;
+            if (pin && bundles.isBundledFile(hashes.get(m))) {
+                // Not on Modrinth (a GitHub download in the bundle), but exactly the bundle's file.
+                m.state = ModStatus.State.UP_TO_DATE;
+                m.latestVersion = m.version;
+                m.oneClientPinned = true;
+                continue;
+            }
+            rest.add(m);
         }
         summary = "Checking " + rest.size() + " mods on GitHub...";
         final ExecutorService pool = Executors.newFixedThreadPool(4, r -> {
@@ -258,7 +268,7 @@ public final class UpdateChecker {
 
     // ---- Modrinth ----
 
-    private static void modrinth(Map<String, ModStatus> byHash) throws Exception {
+    private static void modrinth(Map<String, ModStatus> byHash, OneClientBundles bundles) throws Exception {
         if (byHash.isEmpty()) return;
         final Map<String, Object> lookup = new LinkedHashMap<>();
         lookup.put("hashes", new ArrayList<>(byHash.keySet()));
@@ -289,6 +299,9 @@ public final class UpdateChecker {
             latest.putAll(Json.obj(Json.parse(post(MODRINTH + "/version_files/update", query))));
         }
 
+        final boolean pin = Config.get().pinOneClientVersions;
+        // Bundled mods whose newest version isn't the bundle's: looked at once the rest are done.
+        final List<String> pinnedHashes = new ArrayList<>();
         for (String hash : current.keySet()) {
             final ModStatus m = byHash.get(hash);
             if (m == null) continue;
@@ -297,7 +310,17 @@ public final class UpdateChecker {
             final String project = Json.str(cur, "project_id");
             m.modrinthProjectId = project;
             m.pageUrl = "https://modrinth.com/mod/" + project;
+            final List<String> pinned = pin ? bundles.pinnedVersions(project) : List.of();
+            if (pin && (bundles.isBundledFile(hash) || pinned.contains(Json.str(cur, "id")))) {
+                // Exactly the version OneClient's bundle uses.
+                m.latestVersion = Json.str(cur, "version_number");
+                m.state = ModStatus.State.UP_TO_DATE;
+                m.oneClientPinned = true;
+                continue;
+            }
             final Map<String, Object> next = Json.obj(latest, hash);
+            final boolean toBundled = !next.isEmpty() && pinned.contains(Json.str(next, "id"));
+            if (!pinned.isEmpty() && !next.isEmpty() && !toBundled) pinnedHashes.add(hash);
             if (next.isEmpty()) {
                 // No version for this loader and game version besides (maybe) the installed one.
                 m.latestVersion = Json.str(cur, "version_number");
@@ -315,22 +338,74 @@ public final class UpdateChecker {
                 m.state = ModStatus.State.NEWER;
                 continue;
             }
-            m.pageUrl = "https://modrinth.com/mod/" + project + "/version/" + Json.str(next, "id");
-            m.changelog = trim(Json.str(next, "changelog"));
-            final Map<String, Object> file = primaryFile(Json.arr(next, "files"));
-            if (file != null) {
-                m.downloadUrl = Json.str(file, "url");
-                m.downloadName = Json.str(file, "filename");
-                final String sha1 = Json.str(Json.obj(file, "hashes"), "sha1");
-                if (!sha1.isEmpty()) m.downloadHash = "sha1:" + sha1;
-            }
-            m.modrinthProject = project;
-            m.modrinthVersion = Json.str(next, "id");
-            m.modrinthLoaders = strings(Json.arr(next, "loaders"));
-            m.modrinthGameVersions = strings(Json.arr(next, "game_versions"));
-            m.modrinthReleaseType = Json.str(next, "version_type");
-            m.state = ModStatus.State.UPDATE_AVAILABLE;
+            offer(m, project, next);
+            if (toBundled) m.oneClientPinned = true;
         }
+        if (!pinnedHashes.isEmpty()) pinToBundles(byHash, current, pinnedHashes, bundles);
+    }
+
+    /**
+     * pinOneClientVersions: these bundled mods' newest versions aren't the ones their bundles use.
+     * A jar older than the bundle's version is offered the bundle's version instead (never a newer
+     * one); a jar already past it has left the bundle (OneClient switched its copy off), so it
+     * keeps the update found for it.
+     */
+    private static void pinToBundles(Map<String, ModStatus> byHash, Map<String, Object> current, List<String> hashes, OneClientBundles bundles) {
+        final List<String> ids = new ArrayList<>();
+        for (String hash : hashes) {
+            for (String id : bundles.pinnedVersions(Json.str(Json.obj(current, hash), "project_id"))) if (!ids.contains(id)) ids.add(id);
+        }
+        final Map<String, Map<String, Object>> versions = new HashMap<>();
+        try {
+            final String query = java.net.URLEncoder.encode(Json.write(ids, false), StandardCharsets.UTF_8);
+            for (Object v : Json.arr(Json.parse(get(MODRINTH + "/versions?ids=" + query)))) {
+                final Map<String, Object> o = Json.obj(v);
+                versions.put(Json.str(o, "id"), o);
+            }
+        } catch (Exception e) {
+            Env.log.warn("Couldn't look up OneClient's pinned versions: {}", e.toString());
+            return;
+        }
+        for (String hash : hashes) {
+            final ModStatus m = byHash.get(hash);
+            final Map<String, Object> cur = Json.obj(current, hash);
+            final String project = Json.str(cur, "project_id");
+            // Bundles for one Minecraft version rarely disagree; if they do, the newest one counts.
+            Map<String, Object> bundled = null;
+            for (String id : bundles.pinnedVersions(project)) {
+                final Map<String, Object> v = versions.get(id);
+                if (v == null) continue;
+                if (bundled == null || Instant.parse(Json.str(v, "date_published")).isAfter(Instant.parse(Json.str(bundled, "date_published")))) bundled = v;
+            }
+            if (bundled == null) continue;
+            if (!Instant.parse(Json.str(bundled, "date_published")).isAfter(Instant.parse(Json.str(cur, "date_published")))) continue;
+            m.downloadUrl = null;
+            m.downloadName = null;
+            m.downloadHash = null;
+            offer(m, project, bundled);
+            m.oneClientPinned = true;
+            Env.log.info("{}: kept to OneClient's version {}", m.name, m.latestVersion);
+        }
+    }
+
+    /** Fills in [m]'s update to Modrinth version [next]. */
+    private static void offer(ModStatus m, String project, Map<String, Object> next) {
+        m.latestVersion = Json.str(next, "version_number");
+        m.pageUrl = "https://modrinth.com/mod/" + project + "/version/" + Json.str(next, "id");
+        m.changelog = trim(Json.str(next, "changelog"));
+        final Map<String, Object> file = primaryFile(Json.arr(next, "files"));
+        if (file != null) {
+            m.downloadUrl = Json.str(file, "url");
+            m.downloadName = Json.str(file, "filename");
+            final String sha1 = Json.str(Json.obj(file, "hashes"), "sha1");
+            if (!sha1.isEmpty()) m.downloadHash = "sha1:" + sha1;
+        }
+        m.modrinthProject = project;
+        m.modrinthVersion = Json.str(next, "id");
+        m.modrinthLoaders = strings(Json.arr(next, "loaders"));
+        m.modrinthGameVersions = strings(Json.arr(next, "game_versions"));
+        m.modrinthReleaseType = Json.str(next, "version_type");
+        m.state = ModStatus.State.UPDATE_AVAILABLE;
     }
 
     /** One /version_files/update request: these loaders, and any game version or just this one. */
@@ -675,6 +750,16 @@ public final class UpdateChecker {
     }
 
     // ---- helpers ----
+
+    private static String get(String url) throws Exception {
+        final HttpRequest req = HttpRequest.newBuilder(URI.create(url))
+                .timeout(Duration.ofSeconds(30))
+                .header("User-Agent", USER_AGENT)
+                .build();
+        final HttpResponse<String> res = HTTP.send(req, HttpResponse.BodyHandlers.ofString());
+        if (res.statusCode() != 200) throw new Exception("Modrinth answered " + res.statusCode() + " for " + url);
+        return res.body();
+    }
 
     private static String post(String url, Object body) throws Exception {
         final HttpRequest req = HttpRequest.newBuilder(URI.create(url))

@@ -5,7 +5,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -23,22 +26,40 @@ import java.util.zip.ZipFile;
  * OneClient keeps each bundle as a Modrinth pack in
  * {@code <data>/metadata/caches/bundles/bundles/*.mrpack}; its {@code modrinth.index.json} lists the
  * bundle's files with their SHA-1 hashes and download links.
+ * <p>
+ * Each bundle names one exact version of each mod, which is what {@code pinOneClientVersions}
+ * keeps a bundled mod on (see {@link #pinnedVersions}).
  */
 public final class OneClientBundles {
 
     private static final Pattern MODRINTH_PROJECT = Pattern.compile("cdn\\.modrinth\\.com/data/([A-Za-z0-9]+)/");
+    private static final Pattern MODRINTH_VERSION = Pattern.compile("cdn\\.modrinth\\.com/data/[A-Za-z0-9]+/versions/([A-Za-z0-9]+)/");
 
     /** Nothing managed: not a OneClient cluster, or its bundles couldn't be read. */
-    public static final OneClientBundles NONE = new OneClientBundles(Set.of(), Set.of(), Set.of());
+    public static final OneClientBundles NONE = new OneClientBundles(Set.of(), Set.of(), Set.of(), Map.of());
 
     private final Set<String> sha1;
     private final Set<String> fileNames;
     private final Set<String> modrinthProjects;
+    /** Modrinth project → the Modrinth version ids the bundles use for it (usually one). */
+    private final Map<String, Set<String>> modrinthVersions;
 
-    private OneClientBundles(Set<String> sha1, Set<String> fileNames, Set<String> modrinthProjects) {
+    private OneClientBundles(Set<String> sha1, Set<String> fileNames, Set<String> modrinthProjects, Map<String, Set<String>> modrinthVersions) {
         this.sha1 = sha1;
         this.fileNames = fileNames;
         this.modrinthProjects = modrinthProjects;
+        this.modrinthVersions = modrinthVersions;
+    }
+
+    /** Whether this jar (SHA-1, lower case) is exactly a version a bundle uses. */
+    public boolean isBundledFile(String sha1Hex) {
+        return sha1Hex != null && sha1.contains(sha1Hex.toLowerCase(Locale.ROOT));
+    }
+
+    /** The Modrinth version ids the bundles use for this project (empty: none known). */
+    public List<String> pinnedVersions(String projectId) {
+        final Set<String> v = projectId == null ? null : modrinthVersions.get(projectId);
+        return v == null ? List.of() : new ArrayList<>(v);
     }
 
     /** Whether OneClient updates this jar itself (by its SHA-1, lower case, or its file name). */
@@ -67,24 +88,26 @@ public final class OneClientBundles {
             final Set<String> sha1 = new HashSet<>();
             final Set<String> names = new HashSet<>();
             final Set<String> projects = new HashSet<>();
+            final Map<String, Set<String>> versions = new HashMap<>();
             try (DirectoryStream<Path> packs = Files.newDirectoryStream(bundlesDir(data), "*.mrpack")) {
                 for (Path pack : packs) {
                     try {
-                        read(pack, minecraftVersion, sha1, names, projects);
+                        read(pack, minecraftVersion, sha1, names, projects, versions);
                     } catch (Exception e) {
                         Env.log.warn("Couldn't read OneClient bundle {}: {}", pack.getFileName(), e.toString());
                     }
                 }
             }
             if (sha1.isEmpty()) return NONE;
-            return new OneClientBundles(sha1, names, projects);
+            return new OneClientBundles(sha1, names, projects, versions);
         } catch (Exception e) {
             Env.log.warn("Couldn't read OneClient's bundles: {}", e.toString());
             return NONE;
         }
     }
 
-    private static void read(Path pack, String minecraftVersion, Set<String> sha1, Set<String> names, Set<String> projects) throws Exception {
+    private static void read(Path pack, String minecraftVersion, Set<String> sha1, Set<String> names, Set<String> projects,
+            Map<String, Set<String>> versions) throws Exception {
         try (ZipFile zip = new ZipFile(pack.toFile())) {
             final ZipEntry entry = zip.getEntry("modrinth.index.json");
             if (entry == null) return;
@@ -104,7 +127,10 @@ public final class OneClientBundles {
                 for (Object url : Json.arr(file, "downloads")) {
                     if (!(url instanceof String s)) continue;
                     final Matcher m = MODRINTH_PROJECT.matcher(s);
-                    if (m.find()) projects.add(m.group(1));
+                    if (!m.find()) continue;
+                    projects.add(m.group(1));
+                    final Matcher v = MODRINTH_VERSION.matcher(s);
+                    if (v.find()) versions.computeIfAbsent(m.group(1), k -> new HashSet<>()).add(v.group(1));
                 }
             }
         }

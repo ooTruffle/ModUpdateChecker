@@ -97,6 +97,10 @@ public final class ModUpdateCheckerPage extends org.polyfrost.oneconfig.api.conf
             subcategory = "Settings")
     public boolean autoInstall = false;
 
+    @Switch(title = "Keep OneClient's Versions", description = "In OneClient, keep mods from its bundles on the versions the bundles use instead of updating them past those. Mods you've already updated past them are checked as usual.",
+            subcategory = "Settings")
+    public boolean pinOneClientVersions = true;
+
     @Switch(title = "Check on Startup", description = "Look for updates when the game starts.", subcategory = "Settings")
     public boolean checkOnStartup = true;
 
@@ -117,6 +121,8 @@ public final class ModUpdateCheckerPage extends org.polyfrost.oneconfig.api.conf
                 == com.ootruffle.modupdatechecker.core.Prism.State.NOT_PRISM);
         hideIf("setUpOneClient", () -> com.ootruffle.modupdatechecker.OneClientIntegration.state()
                 == com.ootruffle.modupdatechecker.core.OneClientLauncher.State.NOT_ONECLIENT);
+        hideIf("pinOneClientVersions", () -> com.ootruffle.modupdatechecker.OneClientIntegration.state()
+                == com.ootruffle.modupdatechecker.core.OneClientLauncher.State.NOT_ONECLIENT);
     }
 
     static void init() {
@@ -128,6 +134,7 @@ public final class ModUpdateCheckerPage extends org.polyfrost.oneconfig.api.conf
         INSTANCE.githubCacheMinutes = c.githubCacheMinutes;
         INSTANCE.prelaunchMode = modeIndex(c.prelaunchMode);
         INSTANCE.autoInstall = c.autoInstall;
+        INSTANCE.pinOneClientVersions = c.pinOneClientVersions;
         INSTANCE.preload();
         CommandManager.INSTANCE.register(ScreensKt.addDefaultCommand(INSTANCE, "modupdates"));
         sync();
@@ -154,12 +161,13 @@ public final class ModUpdateCheckerPage extends org.polyfrost.oneconfig.api.conf
         final Config c = Config.get();
         if (c.checkOnStartup == INSTANCE.checkOnStartup && c.showMenuButton == INSTANCE.showMenuButton && c.checkModProblems == INSTANCE.checkModProblems
                 && c.githubCacheMinutes == INSTANCE.githubCacheMinutes && modeIndex(c.prelaunchMode) == INSTANCE.prelaunchMode
-                && c.autoInstall == INSTANCE.autoInstall) {
+                && c.autoInstall == INSTANCE.autoInstall && c.pinOneClientVersions == INSTANCE.pinOneClientVersions) {
             return;
         }
         c.prelaunchMode = Config.PRELAUNCH_MODES.get(Math.max(0, Math.min(Config.PRELAUNCH_MODES.size() - 1, INSTANCE.prelaunchMode)));
         c.checkOnStartup = INSTANCE.checkOnStartup;
         c.autoInstall = INSTANCE.autoInstall;
+        c.pinOneClientVersions = INSTANCE.pinOneClientVersions;
         c.showMenuButton = INSTANCE.showMenuButton;
         c.checkModProblems = INSTANCE.checkModProblems;
         c.githubCacheMinutes = INSTANCE.githubCacheMinutes;

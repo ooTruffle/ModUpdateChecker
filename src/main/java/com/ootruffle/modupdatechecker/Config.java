@@ -61,6 +61,13 @@ public final class Config {
      */
     public boolean autoInstall = false;
 
+    /**
+     * In a OneClient cluster, keep mods from OneClient's bundles on the versions the bundles use:
+     * one older than its bundle's version is offered that version, never a newer one. A mod already
+     * updated past its bundle's version is checked as usual.
+     */
+    public boolean pinOneClientVersions = true;
+
     public static final String PRELAUNCH_WINDOW = "window";
     public static final String PRELAUNCH_INSTALL = "install";
     public static final String PRELAUNCH_LOG = "log";
@@ -105,6 +112,7 @@ public final class Config {
                 final String mode = Json.str(o, "prelaunchMode").toLowerCase(java.util.Locale.ROOT);
                 c.prelaunchMode = PRELAUNCH_MODES.contains(mode) ? mode : PRELAUNCH_WINDOW;
                 c.autoInstall = Json.bool(o, "autoInstall", false);
+                c.pinOneClientVersions = Json.bool(o, "pinOneClientVersions", c.pinOneClientVersions);
                 for (Object id : Json.arr(o, "skippedMods")) {
                     if (id instanceof String s) c.skippedMods.add(s);
                 }
@@ -129,6 +137,7 @@ public final class Config {
         o.put("skippedMods", c.skippedMods);
         o.put("prelaunchMode", c.prelaunchMode);
         o.put("autoInstall", c.autoInstall);
+        o.put("pinOneClientVersions", c.pinOneClientVersions);
         o.put("prismPromptDismissed", c.prismPromptDismissed);
         o.put("oneClientPromptDismissed", c.oneClientPromptDismissed);
         final Path file = file();

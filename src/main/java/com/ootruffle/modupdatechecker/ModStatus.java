@@ -51,6 +51,11 @@ public final class ModStatus {
     public volatile String modrinthReleaseType;
     /** In one of OneClient's bundles (HUD, QoL...). Shown on the row; it's still checked and updated. */
     public volatile boolean oneClientBundle;
+    /**
+     * Kept on (or being updated to) the version its OneClient bundle uses, not the newest one
+     * (the {@code pinOneClientVersions} setting).
+     */
+    public volatile boolean oneClientPinned;
     /** The Modrinth project this jar was found in, or null. */
     public volatile String modrinthProjectId;
     public volatile String error;
@@ -68,6 +73,12 @@ public final class ModStatus {
     /** What OneClient shows after a bundled mod is updated (both update windows say it). */
     public static final String ONECLIENT_NOTE = "After updating, OneClient shows \"Content disabled\" for their old versions."
             + " That's expected: it switches the bundle's copies off and keeps the new versions on.";
+
+    /** The row's " · OneClient bundle" label. */
+    public String oneClientLabel() {
+        if (oneClientPinned) return " · OneClient's version";
+        return oneClientBundle ? " · OneClient bundle" : "";
+    }
 
     public static String oneClientNoteTitle(int updates) {
         return (updates == 1 ? "1 update is" : updates + " updates are") + " for mods from OneClient's bundles.";
