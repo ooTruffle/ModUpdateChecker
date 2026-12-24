@@ -38,7 +38,7 @@ The update check can also run before the game starts, as the launcher's pre-laun
 
 Errors, being offline and running past the timeout never stop the launch; only **Quit** does.
 
-The mod copies itself to `config/modupdatechecker/prelaunch.jar` each time the game starts, so the command keeps working when it updates. Start the game once with the mod before adding the command.
+The mod copies itself to `config/modupdatechecker/prelaunch.jar` each time the game starts, so the command keeps working when it updates. Right after an update, before the game has started with it, the check notices the newer copy in `mods` and runs that one instead. Start the game once with the mod before adding the command.
 
 ### Set up from the game
 

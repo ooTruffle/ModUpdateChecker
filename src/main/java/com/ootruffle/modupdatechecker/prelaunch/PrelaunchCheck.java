@@ -8,11 +8,13 @@ import com.ootruffle.modupdatechecker.core.JarScanner;
 import com.ootruffle.modupdatechecker.core.ModProblems;
 import com.ootruffle.modupdatechecker.core.OneClientLauncher;
 import com.ootruffle.modupdatechecker.core.QuitMarker;
+import com.ootruffle.modupdatechecker.core.Versions;
 import com.ootruffle.modupdatechecker.install.Installer;
 import com.ootruffle.modupdatechecker.install.ModRemover;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -108,6 +110,8 @@ public final class PrelaunchCheck {
             for (ModStatus m : JarScanner.scan()) here |= Env.MOD_ID.equals(m.id);
             if (!here) return true;
         }
+        final Integer handedOff = handOff(args);
+        if (handedOff != null) return handedOff == 0;
         Config.load();
         final String mode = Config.get().prelaunchMode;
         if (Config.PRELAUNCH_OFF.equals(mode)) {
@@ -181,6 +185,46 @@ public final class PrelaunchCheck {
                     + " to fix this before launching, or use the Mod Updates screen in game.");
         }
         return true;
+    }
+
+    private static final String HANDOFF = "modupdatechecker.handoff";
+
+    /**
+     * The launcher runs {@code prelaunch.jar}, which the mod only refreshes once the game starts. So
+     * right after this mod is updated, the check would still be the old version's. When the mods
+     * folder has a newer copy of this mod, runs the check from that instead (from a copy,
+     * {@code prelaunch-next.jar}: Windows won't let a running jar be replaced, and the check may
+     * update this mod's jar), with the same options, and returns its exit code. Null: not needed.
+     */
+    private static Integer handOff(String[] args) {
+        if (System.getProperty(HANDOFF) != null) return null;
+        final Path next = Config.dir().resolve("prelaunch-next.jar");
+        try {
+            final Path self = Paths.get(PrelaunchCheck.class.getProtectionDomain().getCodeSource().getLocation().toURI()).toAbsolutePath();
+            if (!Files.isRegularFile(self)) return null; // Dev runs: class folders.
+            final ModStatus running = JarScanner.read(self);
+            ModStatus newest = null;
+            for (ModStatus m : JarScanner.scan()) {
+                if (!Env.MOD_ID.equals(m.id)) continue;
+                if (newest == null || Versions.compare(newest.version, m.version) < 0) newest = m;
+            }
+            if (running == null || newest == null || Versions.compare(running.version, newest.version) >= 0) {
+                if (!self.equals(next.toAbsolutePath())) Files.deleteIfExists(next);
+                return null;
+            }
+            Files.createDirectories(next.getParent());
+            Files.copy(newest.jar, next, StandardCopyOption.REPLACE_EXISTING);
+            System.out.println("[ModUpdateChecker] Running the check from the newer " + newest.version + " in the mods folder (this copy is "
+                    + running.version + "; it's replaced when the game starts)");
+            final String java = ProcessHandle.current().info().command()
+                    .orElse(Paths.get(System.getProperty("java.home"), "bin", "java").toString());
+            final List<String> cmd = new ArrayList<>(List.of(java, "-D" + HANDOFF + "=1", "-cp", next.toString(), PrelaunchCheck.class.getName()));
+            cmd.addAll(List.of(args));
+            return new ProcessBuilder(cmd).inheritIO().start().waitFor();
+        } catch (Exception e) {
+            System.out.println("[ModUpdateChecker] Couldn't run the newer copy of the check, running this one: " + e);
+            return null;
+        }
     }
 
     /** Prism's INST_MC_DIR, else three folders up from this jar (it lives in <game>/config/modupdatechecker). */
