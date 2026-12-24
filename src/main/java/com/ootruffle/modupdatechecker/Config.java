@@ -64,7 +64,8 @@ public final class Config {
     /**
      * Keep mods on the versions Polyfrost pins in OneClient's bundles (read from GitHub, so in any
      * launcher): one older than the pinned version is offered that version, never a newer one. A
-     * mod already past it is checked as usual (it's never downgraded).
+     * mod already past it is offered the pinned version as an optional downgrade, only installed if
+     * picked.
      */
     public boolean pinOneClientVersions = true;
 

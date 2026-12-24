@@ -153,6 +153,9 @@ public final class PrelaunchCheck {
                         + " (" + (m.source == ModStatus.Source.MODRINTH ? "Modrinth" : "GitHub") + ")";
                 if (!m.canDownload()) {
                     report.add(line + ": no file to download, get it from " + m.pageUrl);
+                } else if (m.downgrade) {
+                    // Going back to a pinned version is the player's call, so never done here.
+                    report.add(line + ": optional downgrade to the version OneClient pins; pick it in the window or in game");
                 } else if (!doInstall && !(Config.get().autoInstall && m.sureUpdate())) {
                     report.add(line);
                 } else if (Installer.installNow(m)) {

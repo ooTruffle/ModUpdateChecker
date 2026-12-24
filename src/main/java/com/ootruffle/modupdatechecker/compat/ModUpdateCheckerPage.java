@@ -37,7 +37,7 @@ public final class ModUpdateCheckerPage extends org.polyfrost.oneconfig.api.conf
         int count = 0;
         int manual = 0;
         for (ModStatus m : UpdateChecker.mods()) {
-            if (!m.wantsUpdate()) continue;
+            if (!m.wantsBulkUpdate()) continue;
             if (m.canDownload()) count++;
             else manual++;
         }
@@ -97,7 +97,7 @@ public final class ModUpdateCheckerPage extends org.polyfrost.oneconfig.api.conf
             subcategory = "Settings")
     public boolean autoInstall = false;
 
-    @Switch(title = "Keep OneClient's Pins", description = "Keep mods on the versions Polyfrost pins for OneClient (when a newer one breaks things), in any launcher. Mods you've already updated past a pin are checked as usual.",
+    @Switch(title = "Keep OneClient's Pins", description = "Keep mods on the versions Polyfrost pins for OneClient (when a newer one breaks things), in any launcher. Mods already past a pin are offered it as an optional downgrade, never installed unless you pick it.",
             subcategory = "Settings")
     public boolean pinOneClientVersions = true;
 

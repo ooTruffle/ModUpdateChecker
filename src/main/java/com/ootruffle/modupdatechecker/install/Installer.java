@@ -119,7 +119,7 @@ public final class Installer {
 
     public static void downloadAll() {
         for (ModStatus m : UpdateChecker.mods()) {
-            if (m.wantsUpdate() && m.canDownload()) downloadAsync(m);
+            if (m.wantsBulkUpdate() && m.canDownload()) downloadAsync(m);
         }
     }
 

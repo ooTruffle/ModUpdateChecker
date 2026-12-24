@@ -112,7 +112,7 @@ Sometimes Polyfrost holds a mod back on purpose for OneClient, because a newer v
 
 - A mod on the pinned version counts as up to date, with a note that there's a newer version but OneClient recommends the current one.
 - An older one is offered the pinned version, never a newer one.
-- One already past the pinned version is never downgraded, and is checked as usual.
+- One already past the pinned version is offered the pinned version as an optional **Downgrade**. It's only installed if you pick it: **Update all**, auto-install and the `install` pre-launch mode skip it, it isn't ticked in the pre-launch window, and on its own it doesn't open that window. **Ignore** it to stop seeing it.
 
 Only pinned mods are held back; other bundled mods update to their newest versions. The pins are fetched from GitHub at most once an hour (one API request, plus the files that changed) and the last copy is kept in `config/modupdatechecker/oneclient-pins.json`. Turn it off with **Keep OneClient's Pins** on the OneConfig page, or the **OneClient pins** chip on the updates screen (shown when one of your mods is pinned).
 

@@ -56,6 +56,12 @@ public final class ModStatus {
      * newest one (the {@code pinOneClientVersions} setting).
      */
     public volatile boolean oneClientPinned;
+    /**
+     * The update goes back to an older version, the one Polyfrost pins for OneClient (this jar is
+     * past it). Only installed when the player picks it: never by Update all, auto-install or the
+     * pre-launch install mode, and not ticked in the pre-launch window.
+     */
+    public volatile boolean downgrade;
     /** Polyfrost pins a version of this mod, whether or not pinOneClientVersions is on. */
     public volatile boolean hasOneClientPin;
     /** For a pinned mod: the newest version, newer than the one OneClient recommends; else null. */
@@ -86,6 +92,9 @@ public final class ModStatus {
 
     /** Says a newer version exists than the one OneClient recommends, or null. */
     public String oneClientNewerNote() {
+        if (downgrade && oneClientPinned) {
+            return "OneClient pins the older " + latestVersion + " (newer versions can break things). Optional: it's only installed if you pick it.";
+        }
         final String newer = newerThanOneClient;
         if (newer == null || !oneClientPinned) return null;
         return state == State.UPDATE_AVAILABLE
@@ -104,7 +113,7 @@ public final class ModStatus {
      * version. Betas, alphas and GitHub files that only might fit are left for the player.
      */
     public boolean sureUpdate() {
-        if (!wantsUpdate() || !canDownload() || downloadHash == null) return false;
+        if (!wantsUpdate() || downgrade || !canDownload() || downloadHash == null) return false;
         if (source == Source.MODRINTH) return "release".equals(modrinthReleaseType);
         if (source == Source.GITHUB) {
             return downloadName.contains(com.ootruffle.modupdatechecker.core.Env.minecraftVersion);
@@ -121,6 +130,11 @@ public final class ModStatus {
     /** An update the user hasn't ignored. */
     public boolean wantsUpdate() {
         return state == State.UPDATE_AVAILABLE && !ignored();
+    }
+
+    /** An update that Update all (and the pre-launch install mode) takes: wanted, and not a downgrade. */
+    public boolean wantsBulkUpdate() {
+        return wantsUpdate() && !downgrade;
     }
 
     public boolean canDownload() {

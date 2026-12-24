@@ -364,7 +364,7 @@ final class PrelaunchGui {
             box.setIcon(new CheckIcon());
             box.setFocusPainted(false);
             final boolean downloadable = mod.canDownload();
-            box.setSelected(downloadable);
+            box.setSelected(downloadable && !mod.downgrade); // A downgrade is only installed if picked.
             box.setEnabled(downloadable);
             box.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             box.addActionListener(e -> refreshButton());
@@ -691,7 +691,8 @@ final class PrelaunchGui {
                 return;
             }
             int installable = 0;
-            for (ModStatus m : updates) if (m.canDownload()) installable++;
+            // An optional downgrade alone doesn't hold the launch up: it's listed when the window opens anyway.
+            for (ModStatus m : updates) if (m.canDownload() && !m.downgrade) installable++;
             final ModProblems.Result problems = ModProblems.current();
             if (installable == 0 && problems.isEmpty()) {
                 // Nothing that can be installed from here: don't hold the launch up. Updates without

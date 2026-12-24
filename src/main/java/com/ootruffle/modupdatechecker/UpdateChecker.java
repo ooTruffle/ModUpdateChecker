@@ -317,8 +317,8 @@ public final class UpdateChecker {
                 }
                 continue;
             }
-            final boolean toBundled = !next.isEmpty() && pinned.contains(Json.str(next, "id"));
-            if (!pinned.isEmpty() && !next.isEmpty() && !toBundled) pinnedHashes.add(hash);
+            // Not on the pinned version: settled once the rest are done (up to it, or back down to it).
+            if (!pinned.isEmpty()) pinnedHashes.add(hash);
             if (next.isEmpty()) {
                 // No version for this loader and game version besides (maybe) the installed one.
                 m.latestVersion = Json.str(cur, "version_number");
@@ -337,15 +337,15 @@ public final class UpdateChecker {
                 continue;
             }
             offer(m, project, next);
-            if (toBundled) m.oneClientPinned = true;
         }
         if (!pinnedHashes.isEmpty()) pinToBundles(byHash, current, pinnedHashes, pins);
     }
 
     /**
-     * pinOneClientVersions: these mods' newest versions aren't the ones Polyfrost pins for
-     * OneClient. A jar older than the pinned version is offered that version instead (never a newer
-     * one); a jar already past it keeps the update found for it (it's never downgraded).
+     * pinOneClientVersions: these mods aren't on the version Polyfrost pins for OneClient. A jar
+     * older than the pinned version is offered that version instead (never a newer one). A jar
+     * already past it is offered the pinned version as a downgrade, which is never installed
+     * without the player picking it (see {@link ModStatus#downgrade}).
      */
     private static void pinToBundles(Map<String, ModStatus> byHash, Map<String, Object> current, List<String> hashes, OneClientPins pins) {
         final List<String> ids = new ArrayList<>();
@@ -375,15 +375,17 @@ public final class UpdateChecker {
                 if (bundled == null || Instant.parse(Json.str(v, "date_published")).isAfter(Instant.parse(Json.str(bundled, "date_published")))) bundled = v;
             }
             if (bundled == null) continue;
-            if (!Instant.parse(Json.str(bundled, "date_published")).isAfter(Instant.parse(Json.str(cur, "date_published")))) continue;
+            final boolean down = !Instant.parse(Json.str(bundled, "date_published")).isAfter(Instant.parse(Json.str(cur, "date_published")));
             final String newest = m.state == ModStatus.State.UPDATE_AVAILABLE ? m.latestVersion : null;
             m.downloadUrl = null;
             m.downloadName = null;
             m.downloadHash = null;
             offer(m, project, bundled);
-            m.newerThanOneClient = newest;
+            m.newerThanOneClient = down ? null : newest;
+            m.downgrade = down;
             m.oneClientPinned = true;
-            Env.log.info("{}: kept to the version OneClient pins, {}", m.name, m.latestVersion);
+            Env.log.info(down ? "{}: OneClient pins an older version, {} (offered as a downgrade)" : "{}: kept to the version OneClient pins, {}",
+                    m.name, m.latestVersion);
         }
     }
 

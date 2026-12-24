@@ -322,7 +322,7 @@ class UpdatesView(private val onClose: () -> Unit) {
         val running = UpdateChecker.running()
         val problems = ModRemover.problemCount()
         val counts = Filter.entries.associateWith { f -> if (f == Filter.PROBLEMS) problems else mods.count { f.matches(it) } }
-        val downloadable = mods.count { it.wantsUpdate() && it.canDownload() }
+        val downloadable = mods.count { it.wantsBulkUpdate() && it.canDownload() }
         val shown = mods.filter { filter.matches(it) }
             .sortedWith(compareBy<ModStatus> { if (it.wantsUpdate()) 0 else if (it.state == State.UPDATE_AVAILABLE) 1 else 2 }.thenBy { it.name.lowercase() })
 
@@ -673,7 +673,7 @@ class UpdatesView(private val onClose: () -> Unit) {
                         State.CHECKING -> Pill("Checking", TextSecondary)
                         State.UP_TO_DATE -> Pill("Up to date", Green)
                         State.NEWER -> Pill("Newer than latest", Green)
-                        State.UPDATE_AVAILABLE -> Pill(if (ignored) "Ignored" else "Update", if (ignored) TextSecondary else Yellow)
+                        State.UPDATE_AVAILABLE -> Pill(if (ignored) "Ignored" else if (mod.downgrade) "Downgrade" else "Update", if (ignored) TextSecondary else Yellow)
                         State.NOT_FOUND -> Pill("Not found", TextSecondary)
                         State.ERROR -> Pill("Error", Red)
                         State.DOWNLOADING -> Pill("${(mod.progress * 100).toInt()}%", AccentLight)
@@ -692,7 +692,7 @@ class UpdatesView(private val onClose: () -> Unit) {
                             Config.save()
                         }
                         if (mod.canDownload() && !ignored) {
-                            Button("Update", primary = true) { Installer.downloadAsync(mod) }
+                            Button(if (mod.downgrade) "Downgrade" else "Update", primary = !mod.downgrade) { Installer.downloadAsync(mod) }
                         }
                     }
                 }
